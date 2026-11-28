@@ -1,8 +1,10 @@
+import 'dotenv/config';
 import express from 'express';
 import { createHandler } from 'graphql-http/lib/use/express';
 import schema from './graphql/schema.js';
 import { connectDB } from './config/db.js';
 import { verificarToken } from './graphql/auth.js';
+import { crearUsuarioAdmin } from './graphql/usuarios.js';
 
 const app = express();
 
@@ -37,6 +39,7 @@ const PORT = process.env.PORT || 3000;
 async function startServer() {
     try {
         await connectDB();
+        await crearUsuarioAdmin();
         app.listen(PORT, () => {
             console.log(`Servidor escuchando en http://localhost:${PORT}/graphql`);
         });

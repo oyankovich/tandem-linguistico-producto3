@@ -90,6 +90,15 @@ export const seleccionesMutation = {
                 throw new Error('Intercambio no encontrado');
             }
 
+            // Mismas reglas de visibilidad que el módulo de intercambios
+            const puedeVerlo = usuario.rol === 'admin'
+                || intercambio.estado === 'aceptado'
+                || intercambio.creadoPor === usuario.id;
+
+            if (!puedeVerlo) {
+                throw new Error('Intercambio no encontrado');
+            }
+
             const seleccionado = {
                 usuarioId: usuario.id,
                 intercambioId,

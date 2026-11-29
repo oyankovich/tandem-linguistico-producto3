@@ -267,4 +267,30 @@ export const usuariosMutation = {
             return 'Usuario eliminado correctamente';
         }
     }
+
 };
+
+
+export async function crearUsuarioAdmin() {
+    const db = await connectDB();
+    const usuarios = db.collection('usuarios');
+
+    const adminExistente = await usuarios.findOne({ rol: 'admin' });
+
+    if (adminExistente) {
+        console.log('Ya existe un usuario administrador');
+        return;
+    }
+
+    const hashedPassword = await bcrypt.hash('admin123', 10);
+
+    const nuevoAdmin = {
+        nombre: 'Admin',
+        email: 'admin@gmail.com',
+        password: hashedPassword,
+        rol: 'admin'
+    };
+
+    await usuarios.insertOne(nuevoAdmin);
+    console.log('Usuario administrador creado con éxito');
+}

@@ -14,6 +14,11 @@ import {
     intercambiosMutation
 } from './intercambios.js';
 
+import {
+    seleccionesQuery,
+    seleccionesMutation
+} from './selecciones.js';
+
 // Consultas
 const RootQuery = new GraphQLObjectType({
     name: 'RootQueryType',
@@ -25,7 +30,8 @@ const RootQuery = new GraphQLObjectType({
             }
         },
         ...usuariosQuery,
-        ...intercambiosQuery
+        ...intercambiosQuery,
+        ...seleccionesQuery
     }
 });
 
@@ -34,7 +40,8 @@ const RootMutation = new GraphQLObjectType({
     name: 'RootMutationType',
     fields: {
         ...usuariosMutation,
-        ...intercambiosMutation
+        ...intercambiosMutation,
+        ...seleccionesMutation
     }
 });
 

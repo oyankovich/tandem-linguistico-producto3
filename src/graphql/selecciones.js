@@ -1,3 +1,10 @@
+/**
+ * @file Módulo GraphQL de intercambios seleccionados por el usuario.
+ * @description Gestiona la lista personal de favoritos ("Mi selección") en la colección
+ * "seleccionados" de MongoDB, portando las operaciones obtenerSeleccionados,
+ * guardarSeleccionado y borrarSeleccionado del Producto 2.
+ */
+
 import {
     GraphQLObjectType,
     GraphQLString,
@@ -11,15 +18,20 @@ import { connectDB } from '../config/db.js';
 import { requiereAutenticacion } from './auth.js';
 
 /**
- * Tipo GraphQL de un intercambio seleccionado.
- * Equivale al objeto que guardaba el almacén "seleccionados" del producto 2:
- * una copia del intercambio que el usuario ha añadido a "Mi selección".
+ * Tipo GraphQL que representa un intercambio guardado en la selección personal de un usuario.
+ * Equivale al objeto almacenado en "seleccionados" en el Producto 2.
+ * @type {GraphQLObjectType}
  */
 const SeleccionadoType = new GraphQLObjectType({
     name: 'Seleccionado',
     fields: {
         id: {
             type: GraphQLID,
+            /**
+             * Convierte el ObjectId del intercambio original a cadena de texto.
+             * @param {Object} seleccionado Documento almacenado en la colección "seleccionados".
+             * @returns {string} Identificador del intercambio seleccionado en formato texto.
+             */
             resolve: seleccionado => seleccionado.intercambioId.toString()
         },
         titulo: { type: GraphQLString },
@@ -33,10 +45,10 @@ const SeleccionadoType = new GraphQLObjectType({
 });
 
 /**
- * Convierte el id recibido en un ObjectId de MongoDB.
- * @param {string} id Id del intercambio en formato texto.
- * @returns {ObjectId} Id listo para usar en las consultas.
- * @throws {Error} Si el id no tiene un formato válido.
+ * Convierte un identificador en formato texto a una instancia ObjectId de MongoDB.
+ * @param {string} id Identificador del intercambio en formato hexadecimal.
+ * @returns {ObjectId} Instancia de ObjectId válida para consultas en MongoDB.
+ * @throws {Error} Si el identificador recibido no cumple el formato de ObjectId.
  */
 function convertirId(id) {
     if (!ObjectId.isValid(id)) {
@@ -47,14 +59,24 @@ function convertirId(id) {
 }
 
 // Consultas
+
+/**
+ * Objeto que agrupa las consultas (Query) GraphQL del módulo de selecciones.
+ * @type {Object}
+ */
 export const seleccionesQuery = {
 
-    /**
-     * Devuelve los intercambios seleccionados por el usuario que ha iniciado sesión.
-     * Equivale a obtenerSeleccionados() del producto 2.
-     */
     seleccionados: {
         type: new GraphQLList(SeleccionadoType),
+        /**
+         * Devuelve los intercambios guardados en la selección del usuario autenticado.
+         * Equivale a obtenerSeleccionados() del Producto 2.
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {Object} args Argumentos de la consulta (sin parámetros).
+         * @param {Object} context Contexto GraphQL con los datos del usuario autenticado.
+         * @returns {Promise<Array<Object>>} Lista de documentos seleccionados por el usuario.
+         * @throws {Error} Si el usuario no ha iniciado sesión.
+         */
         async resolve(_, args, context) {
             const usuario = requiereAutenticacion(context);
             const db = await connectDB();
@@ -67,17 +89,27 @@ export const seleccionesQuery = {
 };
 
 // Modificaciones
+
+/**
+ * Objeto que agrupa las mutaciones (Mutation) GraphQL del módulo de selecciones.
+ * @type {Object}
+ */
 export const seleccionesMutation = {
 
-    /**
-     * Añade un intercambio a la selección del usuario. Si ya estaba, actualiza sus datos.
-     * Equivale a guardarSeleccionado() del producto 2.
-     */
     guardarSeleccionado: {
         type: SeleccionadoType,
         args: {
             id: { type: new GraphQLNonNull(GraphQLID) }
         },
+        /**
+         * Añade un intercambio existente a la selección personal del usuario o actualiza sus datos si ya estaba guardado.
+         * Equivale a guardarSeleccionado() del Producto 2.
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {{id: string}} args Argumentos con el ID del intercambio a guardar.
+         * @param {Object} context Contexto GraphQL con los datos del usuario autenticado.
+         * @returns {Promise<Object>} Documento guardado o actualizado en la colección "seleccionados".
+         * @throws {Error} Si no hay sesión, el ID es inválido, el intercambio no existe o el usuario no tiene permiso para verlo.
+         */
         async resolve(_, args, context) {
             const usuario = requiereAutenticacion(context);
             const intercambioId = convertirId(args.id);
@@ -121,15 +153,20 @@ export const seleccionesMutation = {
         }
     },
 
-    /**
-     * Quita un intercambio de la selección del usuario.
-     * Equivale a borrarSeleccionado() del producto 2.
-     */
     borrarSeleccionado: {
         type: GraphQLString,
         args: {
             id: { type: new GraphQLNonNull(GraphQLID) }
         },
+        /**
+         * Elimina un intercambio de la selección personal del usuario autenticado.
+         * Equivale a borrarSeleccionado() del Producto 2.
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {{id: string}} args Argumentos con el ID del intercambio a retirar.
+         * @param {Object} context Contexto GraphQL con los datos del usuario autenticado.
+         * @returns {Promise<string>} Mensaje de confirmación de la eliminación.
+         * @throws {Error} Si no hay sesión, el ID es inválido o el intercambio no figuraba en la selección del usuario.
+         */
         async resolve(_, args, context) {
             const usuario = requiereAutenticacion(context);
             const intercambioId = convertirId(args.id);

@@ -1,3 +1,11 @@
+/**
+ * @file Módulo GraphQL de gestión de usuarios y autenticación.
+ * @description Define el tipo GraphQL Usuario, las consultas y mutaciones CRUD
+ * (registro, inicio de sesión con JWT, edición, cambio de rol y eliminación)
+ * sobre la colección "usuarios" de MongoDB, además de la inicialización del
+ * administrador por defecto.
+ */
+
 import {
     GraphQLObjectType,
     GraphQLString,
@@ -11,12 +19,20 @@ import { ObjectId } from 'mongodb';
 import { connectDB } from '../config/db.js';
 import { generarToken } from './auth.js';
 
-// Tipo de usuario
+/**
+ * Tipo GraphQL que representa la información pública de un usuario (sin contraseña).
+ * @type {GraphQLObjectType}
+ */
 const UsuarioType = new GraphQLObjectType({
     name: 'Usuario',
     fields: {
         id: {
             type: GraphQLID,
+            /**
+             * Convierte el ObjectId interno de MongoDB en cadena de texto.
+             * @param {Object} usuario Documento del usuario obtenido de MongoDB.
+             * @returns {string} Identificador del usuario en formato texto.
+             */
             resolve: usuario => usuario._id.toString()
         },
         nombre: { type: GraphQLString },
@@ -25,10 +41,21 @@ const UsuarioType = new GraphQLObjectType({
     }
 });
 
-// Consultas
+/**
+ * Objeto que agrupa las consultas (Query) GraphQL del módulo de usuarios.
+ * @type {Object}
+ */
 export const usuariosQuery = {
     usuarios: {
         type: new GraphQLList(UsuarioType),
+        /**
+         * Devuelve el listado completo de usuarios registrados sin exponer sus contraseñas (solo administrador).
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {Object} args Argumentos de la consulta (sin parámetros).
+         * @param {Object} context Contexto GraphQL con los datos del usuario autenticado.
+         * @returns {Promise<Array<Object>>} Lista de documentos de usuarios sin el campo password.
+         * @throws {Error} Si no hay sesión activa o el usuario no tiene rol de administrador.
+         */
         async resolve(_, args, context) {
             if (!context.usuario || context.usuario.rol !== 'admin') {
                 throw new Error('Solo los administradores pueden consultar todos los usuarios');
@@ -43,10 +70,12 @@ export const usuariosQuery = {
     }
 };
 
-// Modificaciones
+/**
+ * Objeto que agrupa las mutaciones (Mutation) GraphQL del módulo de usuarios.
+ * @type {Object}
+ */
 export const usuariosMutation = {
 
-    // Registro
     registrarUsuario: {
         type: UsuarioType,
         args: {
@@ -54,6 +83,13 @@ export const usuariosMutation = {
             email: { type: new GraphQLNonNull(GraphQLString) },
             password: { type: new GraphQLNonNull(GraphQLString) }
         },
+        /**
+         * Registra un nuevo usuario con rol 'particular' y contraseña cifrada con bcrypt.
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {{nombre: string, email: string, password: string}} args Datos de registro del usuario.
+         * @returns {Promise<Object>} Datos del usuario recién creado (sin contraseña).
+         * @throws {Error} Si faltan campos, la contraseña tiene menos de 8 caracteres o el email ya existe.
+         */
         async resolve(_, args) {
             const db = await connectDB();
             const usuarios = db.collection('usuarios');
@@ -94,13 +130,19 @@ export const usuariosMutation = {
         }
     },
 
-    // Inicio de sesión
     loginUsuario: {
         type: GraphQLString,
         args: {
             email: { type: new GraphQLNonNull(GraphQLString) },
             password: { type: new GraphQLNonNull(GraphQLString) }
         },
+        /**
+         * Autentica a un usuario verificando su correo y contraseña y devuelve un token JWT.
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {{email: string, password: string}} args Credenciales de acceso.
+         * @returns {Promise<string>} Token JWT firmado válido para autenticar peticiones posteriores.
+         * @throws {Error} Si el correo no existe o la contraseña no coincide con el hash almacenado.
+         */
         async resolve(_, args) {
             const db = await connectDB();
 
@@ -125,7 +167,6 @@ export const usuariosMutation = {
         }
     },
 
-    // Actualizar usuario
     actualizarUsuario: {
         type: UsuarioType,
         args: {
@@ -134,6 +175,14 @@ export const usuariosMutation = {
             email: { type: GraphQLString },
             password: { type: GraphQLString }
         },
+        /**
+         * Actualiza los datos indicados de un usuario existente (solo administrador).
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {{id: string, nombre?: string, email?: string, password?: string}} args ID y campos opcionales a modificar.
+         * @param {Object} context Contexto GraphQL con los datos del usuario autenticado.
+         * @returns {Promise<Object>} Documento del usuario actualizado sin la contraseña.
+         * @throws {Error} Si no es administrador, el ID es inválido, el email está duplicado o no hay cambios.
+         */
         async resolve(_, args, context) {
             if (!context.usuario || context.usuario.rol !== 'admin') {
                 throw new Error('Solo los administradores pueden modificar usuarios');
@@ -196,14 +245,20 @@ export const usuariosMutation = {
         }
     },
 
-
-    // Cambiar rol de usuario (solo administrador)
     cambiarRolUsuario: {
         type: UsuarioType,
         args: {
             id: { type: new GraphQLNonNull(GraphQLID) },
             rol: { type: new GraphQLNonNull(GraphQLString) }
         },
+        /**
+         * Modifica el rol de un usuario registrado ('particular', 'tecnico' o 'admin') (solo administrador).
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {{id: string, rol: string}} args Identificador del usuario y nuevo rol asignado.
+         * @param {Object} context Contexto GraphQL con los datos del usuario autenticado.
+         * @returns {Promise<Object>} Documento del usuario con el nuevo rol (sin contraseña).
+         * @throws {Error} Si no es administrador, el rol no está permitido, el ID es inválido o el usuario no existe.
+         */
         async resolve(_, args, context) {
             if (!context.usuario || context.usuario.rol !== 'admin') {
                 throw new Error('Solo los administradores pueden cambiar roles');
@@ -238,13 +293,19 @@ export const usuariosMutation = {
         }
     },
 
-
-    // Eliminar usuario
     eliminarUsuario: {
         type: GraphQLString,
         args: {
             id: { type: new GraphQLNonNull(GraphQLID) }
         },
+        /**
+         * Elimina permanentemente un usuario de la base de datos por su ID (solo administrador).
+         * @param {*} _ Objeto raíz de GraphQL (no utilizado).
+         * @param {{id: string}} args Identificador del usuario a eliminar.
+         * @param {Object} context Contexto GraphQL con los datos del usuario autenticado.
+         * @returns {Promise<string>} Mensaje de confirmación de la eliminación.
+         * @throws {Error} Si no es administrador, el ID es inválido o el usuario no existe.
+         */
         async resolve(_, args, context) {
             if (!context.usuario || context.usuario.rol !== 'admin') {
                 throw new Error('Solo los administradores pueden eliminar usuarios');
@@ -270,7 +331,11 @@ export const usuariosMutation = {
 
 };
 
-
+/**
+ * Comprueba si existe algún usuario con rol 'admin' en la base de datos y,
+ * si no existe, crea el administrador inicial por defecto al arrancar el servidor.
+ * @returns {Promise<void>}
+ */
 export async function crearUsuarioAdmin() {
     const db = await connectDB();
     const usuarios = db.collection('usuarios');
